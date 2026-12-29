@@ -7,10 +7,17 @@ cask "notes-backdrop" do
   desc "Notes link graph as a live desktop wallpaper"
   homepage "https://github.com/william-ricchiuti/notes-backdrop"
 
-  # Betas are GitHub pre-releases, which :github_latest skips; :github_releases sees them.
+  # Betas are GitHub pre-releases, which Homebrew's own check skips. While there are only betas,
+  # look at them; once a stable version is out, look at stable ones alone (bump-cask.sh then
+  # leaves betas out of the cask, too).
   livecheck do
     url :url
-    strategy :github_releases
+    regex(/^v(\d+(?:\.\d+)+(?:-[0-9A-Za-z.-]+)?)$/i)
+    strategy :github_releases do |json, regex|
+      releases = json.reject { |release| release["draft"] }
+      stable = releases.reject { |release| release["prerelease"] }
+      (stable.empty? ? releases : stable).filter_map { |release| release["tag_name"]&.[](regex, 1) }
+    end
   end
 
   # Sparkle updates the app in place, so `brew upgrade` leaves it alone.
@@ -26,10 +33,15 @@ cask "notes-backdrop" do
 
   # Settings, layout cache and custom presets; WebKit data from the settings window; Sparkle's
   # state lives under Caches and Preferences. Exported PNGs in ~/Pictures are the user's.
+  # The app was called Vault Wallpaper, then Constellate, and copied those apps' folders on first
+  # launch. The old copies hold note names, so they go to the Trash too.
   zap trash: [
+    "~/Library/Application Support/Constellate",
     "~/Library/Application Support/Notes Backdrop",
+    "~/Library/Application Support/Vault Wallpaper",
     "~/Library/Caches/com.williamricchiuti.notesbackdrop",
     "~/Library/HTTPStorages/com.williamricchiuti.notesbackdrop",
+    "~/Library/HTTPStorages/com.williamricchiuti.notesbackdrop.binarycookies",
     "~/Library/Preferences/com.williamricchiuti.notesbackdrop.plist",
     "~/Library/Saved Application State/com.williamricchiuti.notesbackdrop.savedState",
     "~/Library/WebKit/com.williamricchiuti.notesbackdrop",
